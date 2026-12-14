@@ -7,11 +7,11 @@
 void bm_build_rightmost(const unsigned char *pattern, size_t m,
                         ptrdiff_t right[256])
 {
-    (void)pattern;
-    (void)m;
     for (size_t c = 0; c < 256; ++c)
         right[c] = -1;
-    /* TODO: pattern-ийг ашиглан хүснэгтээ гүйцээ. */
+
+    for (size_t i = 0; i < m; ++i)
+        right[pattern[i]] = (ptrdiff_t)i;
 }
 
 /* TODO 2: Boyer-Moore-ийн bad-character хувилбарыг хэрэгжүүл.
@@ -33,11 +33,38 @@ int search_all(const unsigned char *text, size_t n,
                const unsigned char *pattern, size_t m,
                match_fn emit, void *context)
 {
-    (void)text;
-    (void)n;
-    (void)pattern;
-    (void)m;
-    (void)emit;
-    (void)context;
-    return SEARCH_NOT_IMPLEMENTED;
+    if (m == 0 || m > (size_t)PTRDIFF_MAX || pattern == NULL ||
+        emit == NULL || (n > 0 && text == NULL))
+        return SEARCH_BAD_ARGUMENT;
+
+    if (m > n)
+        return SEARCH_OK;
+
+    ptrdiff_t right[256];
+    bm_build_rightmost(pattern, m, right);
+
+    size_t start = 0;
+    size_t last_start = n - m;
+    while (start <= last_start) {
+        size_t j = m;
+        while (j > 0 && text[start + j - 1] == pattern[j - 1])
+            --j;
+
+        if (j == 0) {
+            if (emit(start, context) != 0)
+                return SEARCH_OUTPUT_ERROR;
+            ++start;
+        } else {
+            size_t mismatch = j - 1;
+            ptrdiff_t previous = right[text[start + mismatch]];
+            size_t shift = 1;
+            if (previous < 0)
+                shift = mismatch + 1;
+            else if ((size_t)previous < mismatch)
+                shift = mismatch - (size_t)previous;
+            start += shift;
+        }
+    }
+
+    return SEARCH_OK;
 }
